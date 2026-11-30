@@ -131,6 +131,8 @@ async function review() {
       notes.push(li(`ملف جدول بريكات: هيتم استبدال الجدول الحالي بالكامل (${ar(breaks.length)} بريك).`));
     } else {
       const roster = rosterFrom(rows);
+      if (!roster.length) throw new Error("errZero");
+      { const ex = new Set(employees.map((r) => norm(r[0]))); if (employees.length && !roster.some((r) => ex.has(norm(r[0])))) throw new Error("errNoMatch"); }
       const m = mergeRoster(employees, roster);
       const keep = new Set(roster.map((r) => norm(r[0])));
       const before = employees.length;
@@ -155,6 +157,8 @@ async function review() {
     if (msg === "errName") return showErr($("err"), "مش لاقي عمود الاسم في الملف.");
     if (msg === "errHdr") return showErr($("err"), "مش لاقي عمود Break time في الملف.");
     if (msg === "errEmpty") return showErr($("err"), "الملف فاضي.");
+    if (msg === "errZero") return showErr($("err"), "الملف مفيهوش ولا موظف، فمش هينشر عشان ما يمسحش البورد. اتأكد إن فيه عمود Name وإنه الملف الصح.");
+    if (msg === "errNoMatch") return showErr($("err"), "ولا اسم في الملف بيطابق الموظفين الحاليين، فمش هينشر عشان ما يمسحش البورد. اتأكد إنه الملف الصح.");
     return showErr($("err"), "حصل خطأ في قراية الملف: " + msg);
   }
 
