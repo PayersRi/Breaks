@@ -118,7 +118,7 @@ async function review() {
   const has = (re) => H.some((h) => h && re.test(h));
   const hasShiftCols = has(/^in(\s|$)|دخول|بدايه|start/) || has(/^out(\s|$)|خروج|نهايه|end/);
 
-  const employees = cur.employees.map((r) => r.slice());
+  let employees = cur.employees.map((r) => r.slice());
   let breaks = cur.breaks.map((r) => r.slice());
   let date = cur.meta.date;
   let notes = [];
@@ -132,6 +132,12 @@ async function review() {
     } else {
       const roster = rosterFrom(rows);
       const m = mergeRoster(employees, roster);
+      const keep = new Set(roster.map((r) => norm(r[0])));
+      const before = employees.length;
+      employees = employees.filter((r) => keep.has(norm(r[0])));
+      const removed = before - employees.length;
+      breaks = breaks.filter((b) => keep.has(norm(b[2])));
+      if (removed) notes.push(li(`اتشال ${ar(removed)} موظف مش موجودين في الملف الجديد.`));
       notes.push(li(`الموظفين: ${ar(m.updated)} اتحدثوا، ${ar(m.added)} اتضافوا. الإجمالي ${ar(employees.length)}.`));
       if (hasShiftCols) {
         const gen = genBreaks(roster.filter((r) => r[2] && r[3]).length ? employees.filter((r) => r[2] && r[3]).map((r) => ({ n: r[0], g: r[4], a: r[2], b: r[3] })) : []);
