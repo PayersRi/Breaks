@@ -10,6 +10,8 @@ const todayCairo = () => new Date().toLocaleDateString("en-CA", { timeZone: "Afr
 const ar = (n) => Number(n).toLocaleString("ar-EG");
 
 let pending = null; // {data, title}
+let baseUpd = null;   // meta.updated of the live data this draft started from
+const STALE_MSG = "اتغير الجدول على البورد من ساعة ما فتحت الصفحة (حد تاني نشر تعديل). مانشرتش حاجة عشان ما أمسحش تعديله. اعمل Ctrl+F5 وافتح الصفحة من الأول وراجع تاني.";
 
 function showErr(el, msg) { el.textContent = msg; el.hidden = !msg; }
 function setCards(which) {
@@ -54,22 +56,34 @@ async function saveData(data, title) {
     const cur = await fetch(GH_API + "?ref=main", { headers: hdrs });
     if (cur.status === 401 || cur.status === 403) return { err: "مش قادر أوصل لجيت هب دلوقتي. جرّب تاني أو قول لي." };
     let sha;
-    if (cur.ok) sha = (await cur.json()).sha;
+    if (cur.ok) {
+      const cj = await cur.json();
+      sha = cj.sha;
+      if (baseUpd && cj.content) {
+        try {
+          const live = JSON.parse(decodeURIComponent(escape(atob(String(cj.content).replace(/\s/g, "")))));
+          if (live && live.meta && String(live.meta.updated) !== String(baseUpd)) return { err: STALE_MSG };
+        } catch {}
+      }
+    }
     const payload = { ...data, title: title || null };
     const body = { message: "Update break schedule " + data.meta.date, content: btoa(unescape(encodeURIComponent(JSON.stringify(payload)))) };
     if (sha) body.sha = sha;
     const r = await fetch(GH_API, { method: "PUT", headers: hdrs, body: JSON.stringify(body) });
     if (!r.ok) return { err: "جيت هب رفض الحفظ (" + r.status + "). جرّب تاني أو قول لي." };
+    baseUpd = data.meta.updated;
     return { out: { date: data.meta.date, employees: data.employees.length, breaks: data.breaks.length } };
   }
   const r = await fetch("/api/upload", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ password: $("pw").value, data, title: title || undefined }),
+    body: JSON.stringify({ password: $("pw").value, data, title: title || undefined, base: baseUpd || undefined }),
   });
   const out = await r.json().catch(() => ({}));
   if (r.status === 401) return { err: "كلمة السر غلط." };
+  if (r.status === 409) return { err: STALE_MSG };
   if (!r.ok) return { err: "السيرفر رفض البيانات (" + (out.error || r.status) + ")." };
+  if (out && out.updated) baseUpd = out.updated;
   return { out };
 }
 
@@ -111,6 +125,7 @@ async function review() {
 
   const cur = await fetchCurrent();
   if (!cur) return showErr($("err"), "مش قادر أوصل للبيانات الحالية. جرّب تاني.");
+  baseUpd = cur.meta && cur.meta.updated || null;
 
   const isSched = rows.some((r) => r.some((c) => /^break\s*time$/i.test(String(c).trim())));
   const hi = rows.findIndex((r) => r.some((c) => String(c).trim()));
@@ -222,6 +237,7 @@ async function openEditor() {
   const cur = await fetchCurrent();
   if (!cur) return showErr($("err3"), "مش قادر أوصل للبيانات الحالية. جرّب تاني.");
   editCur = cur;
+  baseUpd = cur.meta && cur.meta.updated || null;
   editRows = cur.breaks.map((r) => ({ time: r[0], group: r[1], name: r[2], dur: r[3] }));
   editRows.sort((a, b) => mmOf(a.time) - mmOf(b.time));
   $("add-emp").innerHTML = cur.employees
