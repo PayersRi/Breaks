@@ -177,3 +177,13 @@ h2 { font-size: 1.1rem; }
 }
 .edit-add-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
 .edit-add-row .search { width: auto; flex: 1; padding: 9px 10px; font-size: 0.9rem; }
+
+.now { margin-top: 12px; border-top: 3px solid var(--accent); }
+.now-head { display: flex; align-items: center; gap: 10px; }
+.now-head b { font-size: 1.05rem; }
+.now-count { background: var(--accent); color: #fff; border-radius: 999px; padding: 0 10px; font-size: 0.85rem; line-height: 1.6; }
+.now-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.now-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--accent); }
+.now-time { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+.now-team { font-size: 0.78rem; color: var(--muted); }
+.now-empty { margin: 8px 0 0; }
