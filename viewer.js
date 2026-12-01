@@ -312,7 +312,7 @@
     if (n.date === d0) nowAdj = n.min;
     else {
       var prev = new Date(Date.parse(n.date + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
-      if (prev === d0) nowAdj = n.min + 1440;
+      if (prev === d0 && n.min < 600) nowAdj = n.min + 1440;
     }
     if (nowAdj == null) { box.appendChild(h); box.appendChild(el("p", "muted now-empty", t.nowStale)); return; }
     var sm = shiftMap(), on = [], next = null;
