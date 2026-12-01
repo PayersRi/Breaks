@@ -30,7 +30,8 @@
       hName: "الاسم", hHR: "كود HR", hTeam: "الفريق", hShift: "الشيفت",
       hBreak: "بريك ", hTotal: "دقائق إضافية", hAllBreak: "إجمالي البريك (د)",
       hTime: "الوقت", hEmployee: "الموظف", hDur: "المدة (دقيقة)",
-      sheetPeople: "بريكات الأفراد", sheetFull: "الجدول الكامل"
+      sheetPeople: "بريكات الأفراد", sheetFull: "الجدول الكامل",
+      nowTitle: "في بريك دلوقتي", nowNone: "مفيش حد في بريك دلوقتي", nowNext: "أقرب بريك الساعة ", nowStale: "جدول النهاردة لسه مترفعش.", nowUntil: "لحد "
     },
     en: {
       all: "All", people: "Personal breaks", full: "Full schedule",
@@ -51,7 +52,8 @@
       hName: "Name", hHR: "HR Code", hTeam: "Team", hShift: "Shift",
       hBreak: "Break ", hTotal: "Extra min", hAllBreak: "Total break (min)",
       hTime: "Time", hEmployee: "Employee", hDur: "Duration (min)",
-      sheetPeople: "Personal breaks", sheetFull: "Full schedule"
+      sheetPeople: "Personal breaks", sheetFull: "Full schedule",
+      nowTitle: "On break now", nowNone: "Nobody is on break right now", nowNext: "Next break at ", nowStale: "Today's schedule has not been uploaded yet.", nowUntil: "until "
     }
   };
   function T() { return I18N[state.lang]; }
@@ -286,9 +288,63 @@
       t.updatedPost;
   }
 
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function hhmm(m) { m = ((m % 1440) + 1440) % 1440; return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60); }
+  function cairoNow() {
+    var o = {};
+    try {
+      new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date()).forEach(function (p) { o[p.type] = p.value; });
+    } catch (e) { return null; }
+    var h = +o.hour; if (h === 24) h = 0;
+    return { date: o.year + "-" + o.month + "-" + o.day, min: h * 60 + (+o.minute) };
+  }
+  function renderNow() {
+    var box = document.getElementById("now");
+    if (!box || !state.data) return;
+    var t = T();
+    box.innerHTML = "";
+    var h = el("div", "now-head");
+    h.appendChild(el("b", null, t.nowTitle));
+    var n = cairoNow();
+    if (!n) { box.style.display = "none"; return; }
+    box.style.display = "";
+    var d0 = state.data.meta.date, nowAdj = null;
+    if (n.date === d0) nowAdj = n.min;
+    else {
+      var prev = new Date(Date.parse(n.date + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+      if (prev === d0) nowAdj = n.min + 1440;
+    }
+    if (nowAdj == null) { box.appendChild(h); box.appendChild(el("p", "muted now-empty", t.nowStale)); return; }
+    var sm = shiftMap(), on = [], next = null;
+    state.data.breaks.forEach(function (r) {
+      var dur = parseInt(r[3], 10) || 15;
+      var a = adjMin(toMin(r[0]), sm[r[2]]);
+      if (a <= nowAdj && nowAdj < a + dur) on.push({ name: r[2], team: r[1], from: a, to: a + dur });
+      else if (a > nowAdj && (next == null || a < next)) next = a;
+    });
+    on.sort(function (x, y) { return x.from - y.from || (x.name < y.name ? -1 : 1); });
+    h.appendChild(el("span", "now-count", fmt(on.length)));
+    box.appendChild(h);
+    if (!on.length) {
+      box.appendChild(el("p", "muted now-empty", t.nowNone + (next != null ? ". " + t.nowNext + hhmm(next) : "")));
+      return;
+    }
+    var ul = el("div", "now-list");
+    on.forEach(function (o) {
+      var c = el("div", "now-item");
+      c.appendChild(el("b", null, o.name));
+      c.appendChild(el("span", "now-time", hhmm(o.from) + " - " + hhmm(o.to)));
+      c.appendChild(el("span", "now-team", o.team));
+      ul.appendChild(c);
+    });
+    box.appendChild(ul);
+  }
+  setInterval(renderNow, 30000);
+
   function renderAll() {
     applyChrome();
     renderChips();
+    renderNow();
     renderStats(state.data);
     renderList();
     renderDates();
